@@ -21,14 +21,16 @@ def show_image(mat, title):
 
 
 def main():
-    mask = read_image("../images/mask.png", cv2.IMREAD_GRAYSCALE)
-    image = read_image("../images/color_mask.png", cv2.IMREAD_COLOR_RGB)
+    mask = read_image("../images/mask.png", cv2.IMREAD_GRAYSCALE)[0:100, 0:100]
+    image = read_image("../images/color_mask.png", cv2.IMREAD_COLOR_RGB)[
+        0:100, 0:100, :
+    ]
 
     show_image(image, "Image1")
 
     labels_num, labels, stats, centroids = cv2.connectedComponentsWithStats(mask, None)
 
-    for label in labels:
+    for label in range(0, labels_num):
         pixels = image[labels == label]
         pixels_packed = (
             pixels[:, 0].astype(np.uint32) << 16
@@ -41,9 +43,12 @@ def main():
         g = color >> 8 | 0xFF
         r = color | 0xFF
 
-        image[labels == label][0] = b
-        image[labels == label][1] = g
-        image[labels == label][2] = r
+        print(b, g, r)
+        print(color)
+
+        image[labels == label, 0] = b
+        image[labels == label, 1] = g
+        image[labels == label, 2] = r
 
     show_image(mask, "Mask")
     show_image(labels, "Labels")
