@@ -1,3 +1,5 @@
 .zed/*
 images/*
 scripts/.venv/
+
+scripts/.python-version
