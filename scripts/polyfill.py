@@ -49,7 +49,7 @@ def algo_index_manipulation(image, mask):
     """
     Find the labels in the mask, reshape labels and the image in the flat arrays,
     sort the labels array and extract original indexes of the sorted labels, extact pixels and labels from flat arrays
-    so that pixels/labels from one segment will be placed continuosly. Find split points where the label values change,
+    so that pixels/labels from one segment will be placed continuosly. Find split points by finding unique values in labels,
     split pixels into groups and find unique label ids in the array.
 
     Create a lookup table where we will store color for each index, after computing the color for each group we just
@@ -65,14 +65,12 @@ def algo_index_manipulation(image, mask):
     labels_sorted = labels_flat[sorted_indexes]
     pixels_sorted = image_flat[sorted_indexes]
 
-    # Move the points 1 to the right, since this is actually where the labels start. I got artifats without the move.
-    split_points = np.asarray(np.diff(labels_sorted)).nonzero()[0] + 1
-    pixel_groups = np.split(pixels_sorted, split_points)
-    label_ids = labels_sorted[np.concatenate([[0], split_points])]
+    label_ids, split_points = np.unique(labels_sorted, return_index=True, sorted=True)
+    pixel_groups = np.split(pixels_sorted, split_points[1:])
 
     lookup = np.zeros((labels_num, 3), dtype=np.uint8)
 
-    for _, (lid, group) in enumerate(zip(label_ids, pixel_groups)):
+    for lid, group in zip(label_ids, pixel_groups):
         pixels_packed = (
             group[:, 0].astype(np.uint32) << 16
             | group[:, 1].astype(np.uint32) << 8
@@ -89,14 +87,14 @@ def main():
     mask = read_image("../images/mask.png", cv2.IMREAD_GRAYSCALE)
 
     _, mask = cv2.threshold(mask, 127.0, 255, cv2.THRESH_BINARY)
-    image = read_image("../images/color_mask.png", cv2.IMREAD_COLOR_RGB)
+    image = read_image("../images/pagani.jpg", cv2.IMREAD_COLOR_RGB)
 
     processed_image = algo_straightforward(image.copy(), mask)
     processed_image_v2 = algo_index_manipulation(image.copy(), mask)
 
-    # show_image(processed_image, "Straightforward method")
-    # show_image(processed_image_v2, "Index method")
-    # plt.show()
+    show_image(processed_image, "Straightforward method")
+    show_image(processed_image_v2, "Index method")
+    plt.show()
 
 
 if __name__ == "__main__":
