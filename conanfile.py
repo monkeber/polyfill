@@ -13,6 +13,10 @@ class Polyfill(ConanFile):
     settings = "os", "compiler", "build_type", "arch"
     build_policy = "missing"
 
+    def configure(self):
+        self.options["opencv"].nonfree = False
+        self.options["opencv"].with_ffmpeg = False
+
     def requirements(self):
         self.requires("opencv/4.13.0")
 

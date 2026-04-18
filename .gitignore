@@ -1,5 +1,9 @@
+.cache/*
+.vscode/*
 .zed/*
+build/*
 images/*
 scripts/.venv/*
 
+compile_commands.json
 scripts/.python-version

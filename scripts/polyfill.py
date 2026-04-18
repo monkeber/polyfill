@@ -60,10 +60,10 @@ def algo_index_manipulation(image, mask):
     labels_flat = labels.ravel()
     image_flat = image.reshape(-1, 3)
 
-    sorted_indexes = np.argsort(labels_flat)
+    sorted_indices = np.argsort(labels_flat)
 
-    labels_sorted = labels_flat[sorted_indexes]
-    pixels_sorted = image_flat[sorted_indexes]
+    labels_sorted = labels_flat[sorted_indices]
+    pixels_sorted = image_flat[sorted_indices]
 
     label_ids, split_points = np.unique(labels_sorted, return_index=True, sorted=True)
     pixel_groups = np.split(pixels_sorted, split_points[1:])
