@@ -1,12 +1,13 @@
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
 #include <opencv2/core.hpp>
 #include <opencv2/core/mat.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 #include <opencv2/highgui.hpp>
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <iostream>
 #include <unordered_map>
 #include <utility>
 
@@ -160,6 +161,9 @@ int main(int argc, char* argv[])
 
 	cv::Mat image{ readImage(imagePath, cv::IMREAD_COLOR_RGB) };
 
+	cv::TickMeter timer;
+	timer.start();
+
 	cv::Mat labels;
 	const auto labelsNum{ cv::connectedComponents(mask, labels, 8, CV_32S) };
 
@@ -203,6 +207,9 @@ int main(int argc, char* argv[])
 	}
 
 	applyLUT(image, labels, lookup);
+	timer.stop();
+
+	std::cout << "Processing took " << timer.getTimeSec() << " seconds" << std::endl;
 
 	writeImage(image, "output.png", false);
 
