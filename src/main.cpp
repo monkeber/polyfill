@@ -31,6 +31,8 @@ std::unordered_map<std::int32_t, std::pair<std::uint32_t, std::uint32_t>> unique
 	return result;
 }
 
+//! Takes image and labels matrices, transforms them into 1D arrays and sorts the pixels based on
+//! labels order to group the pixels into segments and sort them according to the labels order.
 std::pair<cv::Mat, cv::Mat> sortLabelsAndPixels(const cv::Mat& image, const cv::Mat& labels)
 {
 	cv::Mat labelsFlat{ labels.reshape(0, 1) };
@@ -60,9 +62,12 @@ std::pair<cv::Mat, cv::Mat> sortLabelsAndPixels(const cv::Mat& image, const cv::
 	return { pixelsSorted, labelsSorted };
 }
 
+//! Splits the sorted pixels into groups based on the order of labels. The input matrices should be
+//! the same size and labels should be sorted.
 std::vector<cv::Mat> splitIntoGroups(const cv::Mat& pixelsSorted, const cv::Mat& labelsSorted)
 {
 	const auto labelsData{ unique(labelsSorted) };
+
 	std::vector<cv::Mat> pixelGroups{ labelsData.size() };
 	for (std::size_t i{ 1 }; i < labelsData.size(); ++i)
 	{
@@ -75,12 +80,13 @@ std::vector<cv::Mat> splitIntoGroups(const cv::Mat& pixelsSorted, const cv::Mat&
 	return pixelGroups;
 }
 
+//! Overrides pixel values in the image based on the lookup table.
 void applyLUT(cv::Mat& image, const cv::Mat& labels, const cv::Mat& lookup)
 {
-	int channels = image.channels();
+	const std::int32_t channels{ image.channels() };
 
-	int nRows = image.rows;
-	int nCols = image.cols;
+	std::int32_t nRows{ image.rows };
+	std::int32_t nCols{ image.cols };
 
 	if (image.isContinuous() && labels.isContinuous())
 	{
@@ -88,22 +94,33 @@ void applyLUT(cv::Mat& image, const cv::Mat& labels, const cv::Mat& lookup)
 		nRows = 1;
 	}
 
-	int i{ 0 }, j{ 0 };
-	cv::Vec3b* im{ nullptr };
-	const std::int32_t* label{ nullptr };
+	cv::Vec3b* imPtr{ nullptr };
+	const std::int32_t* labelPtr{ nullptr };
 	const cv::Vec3b* lutData{ lookup.ptr<cv::Vec3b>() };
-	for (i = 0; i < nRows; ++i)
+	for (std::int32_t i{ 0 }; i < nRows; ++i)
 	{
-		im = image.ptr<cv::Vec3b>(i);
-		label = labels.ptr<std::int32_t>(i);
-		for (j = 0; j < nCols; ++j)
+		imPtr = image.ptr<cv::Vec3b>(i);
+		labelPtr = labels.ptr<std::int32_t>(i);
+		for (std::int32_t j{ 0 }; j < nCols; ++j)
 		{
-			labels.at<std::uint32_t>();
-			im[j] = lutData[label[j]];
+			imPtr[j] = lutData[labelPtr[j]];
 		}
 	}
 }
 
+//! Utility function for reading images.
+cv::Mat readImage(const std::string& filepath, const int flags)
+{
+	cv::Mat image{ cv::imread(filepath, flags) };
+	if (image.empty())
+	{
+		throw std::runtime_error{ "Cannor read the image: " + filepath };
+	}
+
+	return image;
+}
+
+//! Utility function for writing images into files.
 void writeImage(const cv::Mat& image, const std::string& filename, const bool grayScale)
 {
 	if (!grayScale)
@@ -121,25 +138,32 @@ void writeImage(const cv::Mat& image, const std::string& filename, const bool gr
 	}
 }
 
-int main()
+//! Parses the arguments provided to the program. Returns a pair of (mask path, image path).
+std::pair<std::string, std::string> readArgs(int argc, char* argv[])
 {
-	// cv::Mat mask{ cv::imread("../../../images/mask.png", cv::IMREAD_GRAYSCALE)(
-	// 	cv::Range(0, 100), cv::Range(0, 100))
-	// 		.clone() };
-	// cv::threshold(mask, mask, 127, 255, cv::THRESH_BINARY);
+	if (argc != 3)
+	{
+		throw std::invalid_argument{
+			"Program expects two parameters: prog <mask path> <image path>"
+		};
+	}
 
-	// cv::Mat image{ cv::imread("../../../images/color_mask.png", cv::IMREAD_COLOR_RGB)(
-	// 	cv::Range(0, 100), cv::Range(0, 100))
-	// 		.clone() };
-	cv::Mat mask{ cv::imread("../../../images/mask.png", cv::IMREAD_GRAYSCALE) };
+	return { argv[1], argv[2] };
+}
+
+int main(int argc, char* argv[])
+{
+	const auto [maskPath, imagePath] = readArgs(argc, argv);
+	cv::Mat mask{ readImage(maskPath, cv::IMREAD_GRAYSCALE) };
+	// To properly divide segments, the lines in the mask might be smoothed, we need to avoid this.
 	cv::threshold(mask, mask, 127, 255, cv::THRESH_BINARY);
 
-	cv::Mat image{ cv::imread("../../../images/pagani.jpg", cv::IMREAD_COLOR_RGB) };
+	cv::Mat image{ readImage(imagePath, cv::IMREAD_COLOR_RGB) };
 
 	cv::Mat labels;
 	const auto labelsNum{ cv::connectedComponents(mask, labels, 8, CV_32S) };
 
-	auto [pixelsSorted, labelsSorted] = sortLabelsAndPixels(image, labels);
+	const auto [pixelsSorted, labelsSorted] = sortLabelsAndPixels(image, labels);
 
 	std::vector<cv::Mat> pixelGroups{ splitIntoGroups(pixelsSorted, labelsSorted) };
 
@@ -153,13 +177,19 @@ int main()
 		for (std::size_t p{ 0 }; p < pixelGroups[i].cols; ++p)
 		{
 			const auto pixel{ pixelGroups[i].at<cv::Vec3b>(0, p) };
-			pixelsPacked.at<std::int32_t>(0, p) = pixel[0] << 16 | pixel[1] << 8 | pixel[2];
+			pixelsPacked.at<std::int32_t>(0, p) = static_cast<std::int32_t>(pixel[0]) << 16
+				| static_cast<std::int32_t>(pixel[1]) << 8 | static_cast<std::int32_t>(pixel[2]);
 		}
 
 		const auto colors{ unique(pixelsPacked) };
 		const auto iter{ std::max_element(
 			colors.begin(), colors.end(), [](const auto& left, const auto& right) {
-				return left < right;
+				// To mimic python's behaviour.
+				if (left.second.second != right.second.second)
+				{
+					return left.second.second < right.second.second;
+				}
+				return left.first > right.first;
 			}) };
 		if (iter != colors.end())
 		{
